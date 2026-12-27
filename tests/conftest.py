@@ -18,6 +18,7 @@ ENV_NAMES = (
     "X_CLI_CT0",
     "X_CLI_PROXY",
     "X_CLI_BEARER_TOKEN",
+    "X_CLI_BROWSER",
 )
 
 

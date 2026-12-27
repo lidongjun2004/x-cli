@@ -15,6 +15,9 @@ EXIT_API = 7
 EXIT_OPS_UNAVAILABLE = 8
 EXIT_NOT_FOUND = 9
 EXIT_PUBLIC_SOURCE = 10
+EXIT_BROWSER_NOT_FOUND = 11
+EXIT_LOGIN_TIMEOUT = 12
+EXIT_BROWSER = 13
 
 
 class XCliError(Exception):
@@ -107,3 +110,24 @@ class PublicSourceError(XCliError):
 
     code = "PUBLIC_SOURCE_ERROR"
     exit_code = EXIT_PUBLIC_SOURCE
+
+
+class BrowserNotFoundError(XCliError):
+    """No Chromium-based browser is available for `auth login`."""
+
+    code = "BROWSER_NOT_FOUND"
+    exit_code = EXIT_BROWSER_NOT_FOUND
+
+
+class LoginTimeoutError(XCliError):
+    """`auth login` did not see auth_token and ct0 before the timeout."""
+
+    code = "LOGIN_TIMEOUT"
+    exit_code = EXIT_LOGIN_TIMEOUT
+
+
+class BrowserError(XCliError):
+    """The login browser, or the DevTools connection to it, failed."""
+
+    code = "BROWSER_ERROR"
+    exit_code = EXIT_BROWSER

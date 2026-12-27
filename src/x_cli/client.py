@@ -49,7 +49,9 @@ DEFAULT_TIMEOUT = 20.0
 SOURCE_GRAPHQL = "x_graphql"
 SOURCE_PUBLIC = "fxtwitter_public"
 
-_AUTH_HINT = "Run x-cli auth guide, then x-cli auth set --cookie-string '...'."
+_AUTH_HINT = (
+    "Run x-cli auth login, or x-cli auth set --cookie-string '...' as a fallback."
+)
 _AUTH_MARKERS = ("could not authenticate", "not authorized", "authorization", "logged in")
 
 

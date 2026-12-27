@@ -11,7 +11,7 @@ import argparse
 import sys
 from typing import Any
 
-from x_cli import __version__, formatting, parsers
+from x_cli import __version__, browser_login, formatting, parsers
 from x_cli.client import (
     ALLOWED_HOSTS,
     ALLOWED_METHODS,
@@ -39,9 +39,14 @@ from x_cli.errors import (
 )
 from x_cli.graphql import OPERATIONS
 
-AUTH_HINT = "Run x-cli auth guide, then x-cli auth set --cookie-string '...'."
+AUTH_HINT = (
+    "Run x-cli auth login, or x-cli auth set --cookie-string '...' as a fallback."
+)
 
 GUIDE_STEPS = [
+    "Run x-cli auth login: a browser window opens on https://x.com/i/flow/login.",
+    "Log in there; x-cli stores auth_token and ct0 automatically.",
+    "No browser available? Copy cookies by hand and run x-cli auth set --cookie-string '...'.",
     "Open https://x.com in a desktop browser and log in.",
     "Open developer tools (F12, or Cmd+Option+I on macOS) and select the Network tab.",
     "Reload the page, click any request to x.com, and copy the whole Cookie request header.",
@@ -91,8 +96,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--refresh-ops", action="store_true", help="Re-discover GraphQL operation ids."
     )
 
-    auth = sub.add_parser("auth", parents=[common], help="Inspect or store cookies.")
+    auth = sub.add_parser(
+        "auth", parents=[common], help="Log in with a browser window, or inspect and store cookies."
+    )
     auth_sub = auth.add_subparsers(dest="auth_command", metavar="<action>")
+    login = auth_sub.add_parser(
+        "login",
+        parents=[common],
+        help="Open a login window and store the cookies it produces.",
+    )
+    login.add_argument("--browser", default="", help="Path to a Chromium-based browser.")
+    login.add_argument(
+        "--timeout", type=float, default=browser_login.DEFAULT_TIMEOUT,
+        help="Seconds to wait for the login (default 300).",
+    )
+    login.add_argument(
+        "--profile-dir", default="", help="Isolated browser profile directory."
+    )
+    login.add_argument(
+        "--no-verify", action="store_true", help="Skip the account check after storing."
+    )
     status = auth_sub.add_parser(
         "status", parents=[common], help="Show credential state without printing secrets."
     )
@@ -374,8 +397,51 @@ def _cmd_auth_guide(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
     return result, formatting.render_steps(GUIDE_STEPS)
 
 
+def _render_login(result: dict[str, Any]) -> str:
+    verify = result["verify"]
+    lines = [
+        f"browser {result['browser']['path']}",
+        f"profile {result['profile_dir']}",
+        "cookies " + " ".join(f"{name}={value}" for name, value in result["cookies"].items()),
+        f"saved {result['saved']}",
+        f"query ids refreshed={result['query_ids']['refreshed']} "
+        f"resolved={result['query_ids']['resolved']}",
+        f"browser closed={result['browser']['closed']}",
+    ]
+    if verify["checked"]:
+        suffix = f" as @{verify['screen_name']}" if verify["screen_name"] else ""
+        lines.append(f"verify ok={verify['ok']}{suffix}")
+    else:
+        lines.append("verify skipped")
+    for check in result["permissions"]:
+        if not check["ok"]:
+            lines.append(
+                f"[warning] {check['kind']} {check['path']} has mode "
+                f"{check['actual']}, expected {check['expected']}"
+            )
+    for warning in result["warnings"]:
+        lines.append(f"[warning] {warning}")
+    return "\n".join(lines)
+
+
+def _cmd_auth_login(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
+    def emit(message: str) -> None:
+        print(f"[x-cli] {message}", file=sys.stderr)
+
+    result = browser_login.browser_login(
+        browser=args.browser,
+        timeout=args.timeout,
+        profile_dir=args.profile_dir,
+        verify=not args.no_verify,
+        on_event=emit,
+    )
+    return result, _render_login(result)
+
+
 def _cmd_auth(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
     action = getattr(args, "auth_command", None)
+    if action == "login":
+        return _cmd_auth_login(args)
     if action == "status":
         return _cmd_auth_status(args)
     if action == "set":
@@ -384,7 +450,7 @@ def _cmd_auth(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
         return _cmd_auth_clear(args)
     if action == "guide":
         return _cmd_auth_guide(args)
-    raise UsageError("auth needs an action: status, set, clear or guide.")
+    raise UsageError("auth needs an action: login, status, set, clear or guide.")
 
 
 def _cmd_timeline(args: argparse.Namespace) -> tuple[dict[str, Any], str]:

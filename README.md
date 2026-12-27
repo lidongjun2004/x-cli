@@ -5,7 +5,7 @@ X（Twitter）只读命令行客户端：时间线、搜索、书签、用户资
 - 只发 GET 请求，不发推、不点赞、不关注、不删除。
 - 已配置 Cookie 时走 X 的 Web GraphQL 接口。
 - 未配置 Cookie 时，`tweet` 和 `user` 回退到公开源 `api.fxtwitter.com`（第三方服务），输出里标注 `"authenticated": false, "source": "fxtwitter_public"`。
-- 零第三方依赖，只用 Python 标准库。
+- 零第三方依赖，只用 Python 标准库（`auth login` 的 WebSocket 与 DevTools 客户端也是纯标准库）。
 
 ## 安装
 
@@ -19,6 +19,31 @@ uv run x-cli --version
 ## 认证
 
 时间线、搜索、书签必须带 Cookie；单条推文和用户资料可以免登。
+
+### 推荐：浏览器弹窗登录
+
+```bash
+uv run x-cli auth login
+```
+
+一条命令完成登录，不用按 F12 抄 Cookie：
+
+1. x-cli 在本机找一个 Chromium 系浏览器（Chrome / Edge / Brave / Chromium），用**独立隔离的 profile** 打开可见窗口访问 `https://x.com/i/flow/login`。它不会碰你日常用的浏览器会话。
+2. 你在窗口里正常登录，密码、验证码、两步验证都由浏览器自己处理。
+3. x-cli 通过本机 `127.0.0.1` 上的 DevTools 协议轮询 Cookie；一旦 `auth_token` 和 `ct0` 同时出现，就原子写入 `~/.config/x-cli/config.json`（目录 0700、文件 0600），顺手刷新一次 GraphQL `queryId` 缓存，然后关掉这个临时窗口。
+4. 最后自动做一次只读账号校验。输出里只有布尔值和状态，不打印任何 Cookie 明文。
+
+| 参数 | 作用 |
+| --- | --- |
+| `--browser PATH` | 指定浏览器可执行文件，也可用环境变量 `X_CLI_BROWSER` |
+| `--timeout SEC` | 等待登录的秒数，默认 300 |
+| `--profile-dir DIR` | 隔离 profile 目录，默认 `~/.config/x-cli/browser-profile` |
+| `--no-verify` | 存完 Cookie 后不做账号连通校验 |
+| `--json` | 输出一行 JSON 结果 |
+
+找不到浏览器时返回 `BROWSER_NOT_FOUND`（退出码 11），等待超时时返回 `LOGIN_TIMEOUT`（退出码 12）；两种情况都可以改用下面的手动方式。
+
+### 高级方式：手动导入 Cookie
 
 1. 桌面浏览器登录 https://x.com 。
 2. 打开开发者工具（F12，macOS 用 Cmd+Option+I），切到 Network 面板。
@@ -37,6 +62,7 @@ uv run x-cli auth status --verify
 | 变量 | 作用 |
 | --- | --- |
 | `X_CLI_CONFIG_DIR` | 配置目录 |
+| `X_CLI_BROWSER` | `auth login` 使用的浏览器可执行文件 |
 | `X_CLI_AUTH_TOKEN` | auth_token Cookie |
 | `X_CLI_CT0` | ct0 Cookie |
 | `X_CLI_BEARER_TOKEN` | 直接指定 Bearer，不再动态提取 |
@@ -49,7 +75,8 @@ uv run x-cli auth status --verify
 | 命令 | 说明 | 需要 Cookie |
 | --- | --- | --- |
 | `doctor [--offline] [--refresh-ops]` | 检查配置、文件权限、认证状态、Bearer 与 queryId | 否 |
-| `auth status [--verify] \| set \| clear \| guide` | 凭证管理 | 否 |
+| `auth login [--browser PATH] [--timeout SEC] [--profile-dir DIR] [--no-verify]` | 浏览器弹窗登录并保存 Cookie | 否 |
+| `auth status [--verify] \| set \| clear \| guide` | 凭证查看与手动管理 | 否 |
 | `timeline [--tab following\|for-you]` | 首页时间线 | 是 |
 | `user <handle> [--no-tweets]` | 用户资料；已登时附带最近推文 | 资料否，推文是 |
 | `search <query> [--product Top\|Latest\|Media]` | 搜索 | 是 |
@@ -91,6 +118,9 @@ uv run x-cli auth status --verify
 | 8 | queryId 不可用 | `OPS_UNAVAILABLE` |
 | 9 | 推文或用户不存在 | `NOT_FOUND` |
 | 10 | 公开源失败 | `PUBLIC_SOURCE_ERROR` |
+| 11 | 找不到 Chromium 系浏览器 | `BROWSER_NOT_FOUND` |
+| 12 | 等待登录超时 | `LOGIN_TIMEOUT` |
+| 13 | 浏览器或 DevTools 连接失败 | `BROWSER_ERROR`、`WEBSOCKET_ERROR`、`CDP_ERROR`、`DEVTOOLS_ERROR` |
 
 ## 数据形状
 

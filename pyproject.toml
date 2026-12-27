@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "x-cli"
-version = "0.1.0"
+version = "0.2.0"
 description = "Strictly read-only command-line client for X (Twitter): timeline, search, bookmarks, users and tweet threads, built for humans and AI agents."
 readme = "README.md"
 license = { text = "MIT" }
