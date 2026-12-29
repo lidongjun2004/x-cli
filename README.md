@@ -1,3 +1,5 @@
+> ⚠️ **Archived / 已迁移**：本仓库已合并入统一 Monorepo [**lidongjun2004/ldj-cli**](https://github.com/lidongjun2004/ldj-cli)（子目录 [`x-cli/`](https://github.com/lidongjun2004/ldj-cli/tree/main/x-cli)），后续维护、Bug 修复与新版本均在 `ldj-cli` 中进行。
+
 # x-cli
 
 X（Twitter）只读命令行客户端：时间线、搜索、书签、用户资料、单条推文与线程。输出既适合人读，也适合 Agent 解析（`--json`）。
